@@ -334,11 +334,13 @@ in; once there, it shops as UCP describes.
 - **Placing an order.** At a Company that advertises this extension, placing an order is Complete
   Checkout, and UCP's checkout approval covers it; the Operations extension doesn't. Operations
   remain for actions with a business effect at the Company's other APIs that no negotiated UCP
-  capability defines, such as changing a booking or cancelling a subscription.
+  capability defines, such as changing a booking or cancelling a subscription. A Company that has no
+  UCP checkout can use an operation to place an order (example below). Where it offers UCP
+  checkout, that stays the path. Either way, the approval covers everything the Company can know
+  before payment; per Operations 3, the terms name anything the Company adds after the approval,
+  such as tax.
 - **Retries.** UCP's idempotency keys and checkout lifecycle give a retried completion the first
   result. The Operations extension's retry rules apply to the Company's other APIs.
-
-{/* TODO(#68): Daniel's operations example goes here, after the UCP path in this section (Placing an order): a non-checkout action at the Company's other APIs that is an operation. Waiting for his reply; don't write it until he answers. */}
 
 A hotel brand's checkout, ready for the User's review. Its operating company sells the stay, and a
 payment service provider processes the payment. Fields this example doesn't use are elided with
@@ -379,6 +381,63 @@ payment service provider processes the payment. Fields this example doesn't use 
 
 The messages have no `path`, so they apply to the whole checkout. The Personal Agent shows both
 with the rest of the terms, and calls Complete Checkout only once the User has committed to them.
+
+**Placing an order with an operation (a shop without UCP checkout).** Based on a deployment
+described by @getscelto in [#68](https://github.com/personal-agent-protocol/personal-agent-protocol/issues/68).
+A shop that offers no UCP checkout exposes an MCP tool, here `create_order`, that returns an
+operation (Operations 4) the first time it is called and creates nothing:
+
+```json label="Tool result: Company → Personal Agent"
+{
+  "isError": true,
+  "content": [{ "type": "text", "text": "Not done yet. This needs approval: 1 × Example Jacket (M), total 96.90 EUR before tax." }],
+  "structuredContent": {
+    "operation": {
+      "operation_id": "ord_4Wn8",
+      "revision": "1791487200-k3Jd9Qx2mW8v",
+      "summary": "1 × Example Jacket (M) at 89.00 EUR, shipping to IT (Standard, 7.90 EUR), total 96.90 EUR before tax. You pay on the shop's own checkout page, and nothing is charged until you do.",
+      "terms": {
+        "variant_id": "var_93",
+        "quantity": 1,
+        "unit_price": "89.00",
+        "shipping": { "method": "Standard", "country": "IT", "amount": "7.90" },
+        "total": "96.90",
+        "currency": "EUR",
+        "payment": "Paid on the shop's own checkout page. Tax is added there."
+      },
+      "expires_at": "2026-10-08T12:30:00Z"
+    }
+  }
+}
+```
+
+After the User approves, the Personal Agent calls the tool again with the same arguments and the
+approval in `_meta` under `personalagentprotocol.org/approval` (Operations 6):
+
+```json label="Tool call: Personal Agent → Company (excerpt)"
+{
+  "name": "create_order",
+  "arguments": { "…": "…" },
+  "_meta": {
+    "personalagentprotocol.org/approval": {
+      "operation_id": "ord_4Wn8",
+      "revision": "1791487200-k3Jd9Qx2mW8v",
+      "approver": "user"
+    }
+  }
+}
+```
+
+The Company recomputes the terms from its live catalog and shipping rates, and creates the order only
+if the `revision` is the one it returned, the recomputed terms equal the approved ones, the same
+client and User are asking, and the operation hasn't expired (for example, 30 minutes after it was
+returned). If any of that differs, it creates nothing and returns a new `revision` with the new
+terms for the User to approve again, never the `revision` the approval named (Operations 6). It
+builds the pending order from the approved terms, not from the request, and creates at most one
+order per approval: a repeated approval gets the same order and payment link (Operations 7). The
+payment link is the Company's own checkout page, the only place money moves, so the Company stays the
+Merchant of Record. The terms say that tax is
+added on that page, because the Company can't know it before then.
 
 ## 7. Escalation to the User, and web browsing {#escalation}
 
