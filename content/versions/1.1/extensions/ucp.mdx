@@ -411,6 +411,11 @@ operation (Operations 4) the first time it is called and creates nothing:
 }
 ```
 
+The `summary` is plain text written for the person approving it: an approval card may show it exactly
+as sent and render no markdown, so `**bold**` appears as raw asterisks. It states the whole offer,
+meaning the item, unit price, shipping, and total, and says what is still added afterwards (here,
+tax).
+
 After the User approves, the Personal Agent calls the tool again with the same arguments and the
 approval in `_meta` under `personalagentprotocol.org/approval` (Operations 6):
 
