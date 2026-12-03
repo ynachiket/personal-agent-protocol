@@ -490,7 +490,8 @@ Direct Sign-In. A Personal Agent SHOULD use Direct Sign-In when the Company offe
 
 ### 4.1 Agent identity {#agent-identity}
 
-A Personal Agent's `client_id` MUST be an HTTPS URL that returns its metadata document. Companies
+A Personal Agent's `client_id` MUST be an HTTPS URL that returns its metadata document, unless the
+Company issued it when an install registered (Registering an install, below). Companies
 fetch it to learn who the Personal Agent is, to get the keys it signs client assertions and
 delegations with, and to check where Direct Sign-In may return the User. This follows the [OAuth Client ID Metadata Document
 (CIMD) draft](https://datatracker.ietf.org/doc/draft-ietf-oauth-client-id-metadata-document/).
@@ -548,6 +549,64 @@ signed-out Sessions but refuse it sign-in, or one sign-in type, with the OAuth
 Likewise, a Personal Agent decides which Companies it uses the protocol with. Implementing Poppy
 doesn't require using it with every Company that publishes `poppy.json`. The requirements on
 Personal Agents apply when it does.
+
+#### Registering an install {#install-registration}
+
+An install of a Personal Agent can instead register its own public key with a Company and receive a
+`client_id` that the Company issues, so it needs no public URL. This is optional for both parties.
+The metadata document stays the default, and a Company that doesn't offer registration, or a
+Personal Agent that doesn't use it, works as before.
+
+A Company offers registration by listing `registration_endpoint` in its issuer's OAuth metadata ([RFC
+8414](https://www.rfc-editor.org/rfc/rfc8414) §2). Poppy adds no field to `poppy.json`. A Company
+that offers registration MUST support both approval paths below. The first starts with the
+publisher's URL `client_id`, which a Company that only accepts allowlisted Personal Agents refuses,
+so the second is the path that doesn't depend on an allowlist.
+
+- The install registers as [RFC 7591](https://www.rfc-editor.org/rfc/rfc7591) §3 describes, with its
+  public key inline in `jwks` (§2) and `token_endpoint_auth_method` set to `private_key_jwt`. The
+  `client_id` is issued by that Company and means nothing at another. The install SHOULD register a
+  distinct key for each Company, so Companies can't link installs by a key.
+- The Company binds the client to the account whose User approved it, so it can block one install
+  without blocking the Personal Agent, and the User can see and revoke it, for example in account
+  settings (guides: [account settings](/docs/guides#company-account-settings)).
+- The CIMD rules for `client_id`, `jwks_uri`, and `redirect_uris` above don't apply to a registered
+  client. The Company decides which `redirect_uris` it accepts, and 4.2 still matches them exactly.
+  Client assertions follow the rules above, signed with a registered key. Where 4.1, 5.2, and 5.3 take
+  keys from `jwks_uri`, a registered client's keys are its registered `jwks`, and the Company
+  fetches nothing.
+- A registration is active only after a User approves it on the Company's own page. The Company
+  MUST NOT issue tokens to one that isn't.
+
+The install gets the User's approval in one of two ways:
+
+1. **A Personal Agent with a publisher identity.** The install signs in once with the publisher's
+   `client_id`. The User approves registering it on the Company's own page, the Company issues an
+   initial access token (RFC 7591 §3), and the install registers its key with it. This is
+   protected registration (RFC 7591, Appendix A.1).
+2. **A Personal Agent with no public URL.** The install registers first, and the registration stays
+   inactive. The Company gives it a short code and the address of the page where the User
+   activates it, in the style of Device Sign-In (4.3, [RFC 8628](https://www.rfc-editor.org/rfc/rfc8628)
+   §3.3). The User signs in on that page and types the code. Registration without a token is open
+   registration (A.1) that has no effect until the User activates it.
+
+The second path has the weakness Device Sign-In has: someone can register their own install and
+persuade another person to type its code (RFC 8628 §5.4, 10.8). The page where the User activates a
+registration MUST show which Personal Agent they're activating, on which account, and what it will
+be able to do, in the Company's own words, and MUST NOT fill in the code from a link. How long a
+registration can stay inactive, how many the Company accepts, and how many codes the User can try
+are the Company's to set. Poppy sets no numbers.
+
+This version leaves two mechanics to the Company: how the install in the first path receives its
+initial access token, and how the install in the second path obtains and shows its short code and
+the page address, and learns that the registration was activated. They are an open item for a later
+version.
+
+A block applies to a key, not to a person. A Company MAY refuse an approval or add its own checks
+when the User approves, outside this specification, as it MAY for any Personal Agent above. When a
+Company deletes a client, whether it blocks the install or the User revokes it, it SHOULD revoke the
+client's tokens with it, as [RFC 7592](https://www.rfc-editor.org/rfc/rfc7592) §2.3 describes. The
+install returns only through a new approval by a User.
 
 ### 4.2 Direct Sign-In {#direct-sign-in}
 
@@ -856,6 +915,9 @@ Poppy's rate limits, and section 3.3 describes `extension_required`.
   sign-in link's host (4.3); a refresh token from every sign-in, with `offline_access` requested
   when the issuer lists it, refreshed with the DPoP key it was issued with (4.4); and `scope` on
   every sign-in request, with at least one scope granted and none beyond those requested (4.7).
+- **Optional registration:** an install can register its own key and get a `client_id` from the
+  Company, approved by the User on the Company's own page, through the issuer's
+  `registration_endpoint` (4.1).
 - **A choice RFC 8707 leaves open:** a sign-in without `resource` covers every resource the Company
   offers Personal Agents (4.5).
 - **Discovery and descriptions:** `poppy.json`, including `auth.disabled` to offer no sign-in and
@@ -1138,6 +1200,7 @@ ownership, continuity, or access to state, including creating or continuing a Se
 
 1. Fetches the client metadata from `iss` without following redirects, as the CIMD draft (§5)
    requires, and the public keys from its `jwks_uri` (4.1), following the address checks in section 3.
+   For a client registered at the Company (4.1), it uses the `jwks` it registered and fetches nothing.
 2. Verifies the JWT's delegation and signature, as Delegated keys (5.2) describes, then `typ`
    and the claims above: `aud` is its Company's identifier, compared character
    for character; `htm` and `htu` match the request as RFC 9449 §4.3 describes for DPoP proofs; and

@@ -26,6 +26,22 @@ it can list versions newer than the one the Personal Agent uses with a given Com
 
 </Change>
 
+<Change title="Registering an install's key" sections="4.1, 4.8, 5.3" issue="114">
+
+A Personal Agent's install can register its own public key with a Company and receive a
+`client_id` the Company issues, so it needs no public URL. The Company offers it through
+`registration_endpoint` in its issuer's metadata, and `poppy.json` has no new field. The client
+metadata document stays the default, and a 1.0 client works unchanged. The User approves the install
+on the Company's own page, either after the install signs in with its publisher's `client_id` and
+gets an initial access token, or by typing a short code for a registration that stays inactive until
+then. A Company that offers registration MUST support both, because the first path starts with a
+URL `client_id` that a Company that allowlists Personal Agents refuses. The approval page MUST show
+the agent, the account, and what it can do, and the User types the code. A block applies to a key,
+and the Company SHOULD revoke a deleted client's tokens. Numeric limits stay with the Company, as do how the install gets the initial access token and its short
+code, which are an open item.
+
+</Change>
+
 <Change title="Replacing a User ID" sections="5.1, guides#both-rate-limits, guides#agent-user-ids, guides#company-sessions">
 
 A User ID is stable, but not permanent. A Personal Agent may replace a User's ID at a Company when
