@@ -590,17 +590,27 @@ The install gets the User's approval in one of two ways:
    §3.3). The User signs in on that page and types the code. Registration without a token is open
    registration (A.1) that has no effect until the User activates it.
 
+In the second path, the registration response (RFC 7591 §3.2.1) MUST also carry `device_code`,
+`user_code`, `verification_uri`, `expires_in`, and `interval`, which mean what they do in RFC 8628
+§3.2. The response MUST NOT include `verification_uri_complete`, because the User types the code
+(below). The install shows the User `verification_uri` and `user_code`, keeps `device_code` private,
+and follows the first rule in 4.3's list for the link's host and the Company's name. It then polls the
+`token_endpoint` with the `urn:ietf:params:oauth:grant-type:device_code` grant and its `device_code`
+every `interval` seconds, with a client assertion signed with its registered key, as in 4.3, and
+handles `authorization_pending`, `slow_down`, `access_denied`, and `expired_token` as RFC 8628 §3.5
+describes. The token endpoint MUST accept the device code grant from a registered client that isn't active yet and
+return `authorization_pending` (RFC 8628 §3.5) until the User activates it, while issuing no tokens before
+then. Once the User does, the poll returns the install's first tokens (4.7).
+
 The second path has the weakness Device Sign-In has: someone can register their own install and
-persuade another person to type its code (RFC 8628 §5.4, 10.8). The page where the User activates a
+persuade another person to type its code (RFC 8628 §5.4; 10.8). The page where the User activates a
 registration MUST show which Personal Agent they're activating, on which account, and what it will
 be able to do, in the Company's own words, and MUST NOT fill in the code from a link. How long a
 registration can stay inactive, how many the Company accepts, and how many codes the User can try
 are the Company's to set. Poppy sets no numbers.
 
-This version leaves two mechanics to the Company: how the install in the first path receives its
-initial access token, and how the install in the second path obtains and shows its short code and
-the page address, and learns that the registration was activated. They are an open item for a later
-version.
+This version leaves one mechanic to the Company: how the install in the first path receives its
+initial access token. It is an open item for a later version.
 
 A block applies to a key, not to a person. A Company MAY refuse an approval or add its own checks
 when the User approves, outside this specification, as it MAY for any Personal Agent above. When a
